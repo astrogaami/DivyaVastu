@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DivyaVastu Designer</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.35 system-ui,Segoe UI,Roboto,sans-serif;color:#0f172a;background:#f8fafc;height:100vh;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:6px 12px;background:#fff;border-bottom:1px solid #e2e8f0;flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:800;letter-spacing:.2px}
+header .sp{flex:1}
+button,select,input,textarea{font:inherit}
+button{border:1px solid #cbd5e1;background:#fff;border-radius:6px;padding:4px 9px;cursor:pointer}
+button:hover{background:#f1f5f9}
+button:disabled{opacity:.4;cursor:default}
+button.pri{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+button.pri:hover{background:#1e40af}
+button.on{background:#dbeafe;border-color:#93c5fd}
+button.bad{color:#b91c1c;border-color:#fecaca}
+#ban{display:none;background:#fffbeb;border-bottom:1px solid #fde68a;color:#92400e;padding:4px 12px;font-size:12px}
+main{flex:1;display:grid;grid-template-columns:240px 1fr 310px;min-height:0}
+aside{overflow:auto;padding:8px 10px;background:#fff}
+aside.l{border-right:1px solid #e2e8f0}
+aside.r{border-left:1px solid #e2e8f0}
+h3{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#64748b;margin:12px 0 5px}
+h3:first-child{margin-top:2px}
+.row{display:flex;gap:6px;align-items:center;margin:3px 0}
+.row label{width:78px;color:#475569;font-size:12px}
+.row input,.row select{flex:1;min-width:0;padding:3px 5px;border:1px solid #cbd5e1;border-radius:5px;background:#fff}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.grid2 .row input{width:100%}
+.pal{display:flex;flex-wrap:wrap;gap:4px}
+.pal button{padding:3px 7px;font-size:12px}
+.sec{border-left:3px solid #94a3b8;padding-left:6px;margin:8px 0 3px;font-weight:700;font-size:12px}
+#cv{position:relative;min-width:0;display:flex;flex-direction:column;min-height:0}
+#tabs{display:flex;gap:4px;padding:6px 8px;flex-wrap:wrap;align-items:center;background:#f1f5f9;border-bottom:1px solid #e2e8f0}
+#tabs button.on{font-weight:700}
+#wrap{flex:1;min-height:0;position:relative}
+svg{width:100%;height:100%;display:block;touch-action:none;background:#fff}
+.mark{position:absolute;right:10px;bottom:6px;font-size:10px;color:rgba(100,116,139,.55);pointer-events:none}
+.warn{font-size:12px;color:#b91c1c;margin:2px 0}
+.ok{font-size:12px;color:#15803d}
+.mut{color:#64748b;font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:12px}
+td,th{padding:2px 4px;border-bottom:1px solid #f1f5f9;text-align:left}
+tr.sel td{background:#dbeafe}
+tr.it{cursor:pointer}
+.chk label{display:inline-flex;gap:3px;margin-right:8px;align-items:center}
+.op{border:1px solid #e2e8f0;border-radius:6px;padding:3px 5px;margin:4px 0;background:#f8fafc}
+.op .row input[type=range]{padding:0}
+.op button{padding:0 6px}
+textarea{width:100%;border:1px solid #cbd5e1;border-radius:5px;padding:4px;min-height:48px}
+#help{display:none;position:absolute;right:10px;top:46px;z-index:5;background:#fff;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.12)}
+@media (max-width:900px){
+  main{grid-template-columns:1fr;grid-template-rows:auto minmax(320px,60vh) auto;overflow:auto}
+  body{height:auto;min-height:100vh}
+  aside{max-height:none}
+  aside.l,aside.r{border:0;border-top:1px solid #e2e8f0}
+  #cv{order:-1}
+}
+</style></head><body>
+<header>
+  <h1>DivyaVastu Designer</h1>
+  <input id="hn" placeholder="House or plot name" style="width:190px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px">
+  <input id="ho" placeholder="Option (e.g. Plot A)" style="width:130px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px">
+  <span class="sp"></span>
+  <button id="bu" onclick="undo()" title="Ctrl+Z">Undo</button>
+  <button id="br" onclick="redo()" title="Ctrl+Y">Redo</button>
+  <button onclick="toggleHelp()" title="Shortcuts">?</button>
+  <button onclick="newDoc()">New</button>
+  <button onclick="document.getElementById('imp').click()">Import</button>
+  <input type="file" id="imp" accept=".json,application/json" style="display:none" onchange="importFile(this)">
+  <button onclick="exportSvg()">Sketch (SVG)</button>
+  <button class="pri" onclick="exportJson()">Export for DivyaVastu</button>
+</header>
+<div id="help"><b>Keys</b><br>Arrows: nudge the selected item<br>Delete: remove it<br>R: rotate 90°<br>Ctrl+Z / Ctrl+Y: undo / redo<br>Wheel: zoom · drag empty space: pan<br>Drag near an edge: snaps to walls and plot edges</div>
+<div id="ban"></div>
+<main>
+<aside class="l" id="left"></aside>
+<section id="cv"><div id="tabs"></div><div id="wrap"><svg id="svg"></svg><div class="mark">www.astrogaami.com | astrogaami@gmail.com | +91-8500-74-1729</div></div></section>
+<aside class="r" id="right"></aside>
+</main>
+<script>
+/* ===== TAXONOMY: one place. Same list is used by DivyaVastu to read the file. ===== */
+const TAXV = 1;
+const SIDES = ['N','E','S','W'];
+const TAX = [
+ // spaces
+ {t:'living.hall', fmt:'bare', n:'Living', k:'space', g:'Living', subs:[['living','Living'],['drawing','Drawing'],['family','Family lounge'],['foyer','Foyer']], w:14, h:14, c:'#fef3c7'},
+ {t:'sleep.bedroom', n:'Bedroom', k:'space', g:'Sleep', subs:[['master','Master'],['child','Child'],['guest','Guest'],['maid','Maid'],['elder','Elder']], w:12, h:12, c:'#e0e7ff'},
+ {t:'cook.kitchen', n:'Kitchen', k:'space', g:'Cook and eat', subs:[['main','Main'],['wet','Wet'],['dry','Dry']], w:10, h:10, c:'#fee2e2'},
+ {t:'cook.dining', n:'Dining', k:'space', g:'Cook and eat', subs:[], w:10, h:10, c:'#ffedd5'},
+ {t:'cook.pantry', n:'Pantry', k:'space', g:'Cook and eat', subs:[], w:5, h:6, c:'#ffedd5'},
+ {t:'wet.toilet', n:'Toilet', k:'space', g:'Wet', subs:[['attached','Attached'],['common','Common']], w:5, h:7, c:'#cffafe'},
+ {t:'wet.bath', n:'Bath', k:'space', g:'Wet', subs:[['attached','Attached'],['common','Common']], w:5, h:6, c:'#cffafe'},
+ {t:'wet.utility', fmt:'bare', n:'Utility / wash', k:'space', g:'Wet', subs:[['utility','Utility'],['laundry','Laundry']], w:5, h:6, c:'#cffafe'},
+ {t:'sacred.puja', n:'Puja room', k:'space', g:'Sacred', subs:[], w:6, h:6, c:'#fef9c3'},
+ {t:'work.study', fmt:'bare', n:'Study / office', k:'space', g:'Work', subs:[['study','Study'],['office','Home office'],['library','Library']], w:10, h:10, c:'#dcfce7'},
+ {t:'store.store', fmt:'paren', n:'Store', k:'space', g:'Storage', subs:[['general','General'],['grain','Grain'],['safe','Safe room'],['shoe','Shoe closet']], w:5, h:6, c:'#e2e8f0'},
+ {t:'circ.passage', fmt:'bare', n:'Passage', k:'space', g:'Circulation', subs:[['passage','Passage'],['lobby','Lobby'],['corridor','Corridor']], w:4, h:10, c:'#f1f5f9'},
+ {t:'open.balcony', n:'Balcony', k:'space', g:'Open', subs:[], w:4, h:10, c:'#ecfccb'},
+ {t:'open.courtyard', n:'Courtyard', k:'space', g:'Open', subs:[], w:10, h:10, c:'#d9f99d'},
+ {t:'open.garden', n:'Garden / lawn', k:'space', g:'Open', subs:[], w:10, h:10, c:'#bbf7d0'},
+ {t:'open.parking', fmt:'paren', n:'Parking', k:'space', g:'Open', subs:[['car','Car'],['covered','Covered'],['twowheeler','Two-wheeler']], w:10, h:18, c:'#e5e7eb'},
+ {t:'open.terrace', n:'Terrace', k:'space', g:'Open', subs:[], w:12, h:12, c:'#ecfccb'},
+ {t:'open.pocket', fmt:'paren', n:'Open pocket', k:'space', g:'Open', subs:[['empty','Empty'],['utility','Utility'],['store','Store'],['drying','Drying'],['other','Other use']], w:4, h:4, c:'#f7fee7'},
+ // fixtures
+ {t:'fix.stove', n:'Stove / hob', k:'fixture', g:'Kitchen items', subs:[], w:2, h:2, c:'#dc2626', f:true, fl:'Cook faces'},
+ {t:'fix.sink', n:'Sink', k:'fixture', g:'Kitchen items', subs:[], w:2, h:2, c:'#2563eb'},
+ {t:'fix.fridge', n:'Fridge', k:'fixture', g:'Kitchen items', subs:[], w:2.5, h:2.5, c:'#475569'},
+ {t:'fix.cylinder', n:'Gas cylinder', k:'fixture', g:'Kitchen items', subs:[], w:1.5, h:1.5, c:'#dc2626'},
+ {t:'fix.washing', n:'Washing machine', k:'fixture', g:'Wet items', subs:[], w:2.5, h:2.5, c:'#0891b2'},
+ {t:'fix.geyser', n:'Geyser', k:'fixture', g:'Wet items', subs:[], w:1.5, h:1.5, c:'#dc2626'},
+ {t:'fix.wc', n:'Toilet seat', k:'fixture', g:'Wet items', subs:[], w:2, h:2.5, c:'#0891b2', f:true},
+ {t:'fix.basin', n:'Wash basin', k:'fixture', g:'Wet items', subs:[], w:1.5, h:1.5, c:'#2563eb'},
+ {t:'fix.idol', n:'Idol / altar', k:'fixture', g:'Sacred items', subs:[], w:2, h:2, c:'#ca8a04', f:true, fl:'Deity faces'},
+ {t:'furn.bed', n:'Bed', k:'fixture', g:'Furniture and cabinets', subs:[['double','Double bed'],['single','Single bed'],['kids','Kids bed']], w:6.5, h:5.5, c:'#6366f1', f:true, fl:'Head toward', fmt:'bare'},
+ {t:'furn.wardrobe', n:'Wardrobe', k:'fixture', g:'Furniture and cabinets', subs:[['wardrobe','Wardrobe'],['loft','Wardrobe with loft']], w:6, h:2, c:'#a16207', f:true, fl:'Doors open toward', fmt:'bare'},
+ {t:'furn.cabinet', n:'Cabinet', k:'fixture', g:'Furniture and cabinets', subs:[['crockery','Crockery cabinet'],['storage','Storage cabinet'],['bookcase','Bookcase'],['shoe','Shoe cabinet']], w:3, h:1.5, c:'#92400e', f:true, fl:'Doors open toward', fmt:'bare'},
+ {t:'furn.counter', n:'Kitchen counter', k:'fixture', g:'Furniture and cabinets', subs:[['platform','Kitchen platform'],['island','Island counter']], w:8, h:2, c:'#78716c', fmt:'bare'},
+ {t:'furn.sofa', n:'Seating', k:'fixture', g:'Furniture and cabinets', subs:[['sofa','Sofa'],['chairs','Chairs']], w:7, h:3, c:'#b45309', f:true, fl:'Faces', fmt:'bare'},
+ {t:'furn.tv', n:'TV unit', k:'fixture', g:'Furniture and cabinets', subs:[], w:5, h:1.5, c:'#334155', f:true, fl:'Screen faces'},
+ {t:'furn.dining', n:'Dining table', k:'fixture', g:'Furniture and cabinets', subs:[['four','4-seat dining table'],['six','6-seat dining table'],['eight','8-seat dining table']], w:5, h:3, c:'#ea580c', f:true, fl:'Head seat faces', fmt:'bare'},
+ {t:'furn.desk', n:'Desk', k:'fixture', g:'Furniture and cabinets', subs:[['study','Study desk'],['work','Work desk'],['boss','Owner desk']], w:4, h:2, c:'#16a34a', f:true, fl:'Person faces', fmt:'bare'},
+ {t:'fix.safe', n:'Safe / locker', k:'fixture', g:'Furniture and cabinets', subs:[], w:2, h:2, c:'#92400e', f:true, fl:'Door opens toward'},
+ {t:'fix.shoe', n:'Shoe rack', k:'fixture', g:'Furniture and cabinets', subs:[], w:3, h:1.5, c:'#78716c', f:true, fl:'Opens toward'},
+ {t:'fix.mirror', n:'Mirror', k:'fixture', g:'Furniture and cabinets', subs:[], w:2, h:.5, c:'#64748b', f:true, fl:'Faces'},
+ {t:'fix.aquarium', n:'Aquarium / fountain', k:'fixture', g:'Rooms items', subs:[], w:2, h:1.5, c:'#0ea5e9'},
+ {t:'fix.maingate', n:'Main gate', k:'fixture', g:'Entry', subs:[], w:10, h:1, c:'#0f172a', f:true},
+ {t:'fix.tree', fmt:'paren', n:'Tree / plant', k:'fixture', g:'Outdoor items', subs:[['tulsi','Tulsi'],['small','Small plant'],['big','Big tree']], w:3, h:3, c:'#16a34a'},
+ {t:'fix.borewell', n:'Borewell', k:'fixture', g:'Services', subs:[], w:2, h:2, c:'#2563eb'},
+ {t:'fix.sump', n:'Underground sump', k:'fixture', g:'Services', subs:[], w:6, h:6, c:'#1d4ed8', lvl:'UG'},
+ {t:'fix.otank', n:'Overhead tank', k:'fixture', g:'Services', subs:[], w:5, h:5, c:'#1d4ed8', lvl:'T'},
+ {t:'fix.septic', n:'Septic / soak pit', k:'fixture', g:'Services', subs:[], w:5, h:5, c:'#78350f'},
+ {t:'fix.dustbin', n:'Dustbin', k:'fixture', g:'Services', subs:[], w:1.5, h:1.5, c:'#78716c'},
+ {t:'fix.inverter', n:'Inverter / UPS', k:'fixture', g:'Services', subs:[], w:2, h:1.5, c:'#ea580c'},
+ {t:'fix.generator', n:'Generator', k:'fixture', g:'Services', subs:[], w:3, h:2, c:'#ea580c'},
+ {t:'fix.meter', n:'Meter / DB board', k:'fixture', g:'Services', subs:[], w:2, h:1, c:'#ea580c'},
+ {t:'fix.acout', n:'AC outdoor unit', k:'fixture', g:'Services', subs:[], w:2.5, h:1.5, c:'#64748b'},
+ {t:'fix.solar', n:'Solar panels', k:'fixture', g:'Services', subs:[], w:8, h:5, c:'#f59e0b', lvl:'T'},
+ // verticals
+ {t:'vert.stairs', n:'Staircase', k:'vertical', g:'Vertical', subs:[['main','Main'],['service','Service'],['spiral','Spiral']], w:7, h:10, c:'#a78bfa'},
+ {t:'vert.lift', n:'Lift', k:'vertical', g:'Vertical', subs:[], w:5, h:5, c:'#818cf8'},
+ {t:'vert.duct', n:'Duct / shaft', k:'vertical', g:'Vertical', subs:[], w:2, h:3, c:'#94a3b8'},
+ {t:'vert.pool', n:'Swimming pool', k:'vertical', g:'Vertical', subs:[], w:10, h:20, c:'#38bdf8'},
+ // plot parts
+ {t:'plot.cut', n:'Corner cut', k:'plotpart', g:'Plot shape', subs:[], w:6, h:6, c:'#fecaca'},
+ {t:'plot.ext', n:'Extension', k:'plotpart', g:'Plot shape', subs:[], w:6, h:6, c:'#bbf7d0'}
+];
+const TX = Object.fromEntries(TAX.map(x => [x.t, x]));
+const LV0 = [['UG','Underground'],['G','Ground'],['F1','First'],['T','Terrace']];
+const APP = 'DivyaVastu Designer';
+const SIDE_NAME = {N:'Top', E:'Right', S:'Bottom', W:'Left'};
+const DIR8 = ['N','NE','E','SE','S','SW','W','NW'];
+const DIR16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+const SIDEB = {N:0, E:90, S:180, W:270};
+const ROT = {N:'E', E:'S', S:'W', W:'N'};
+const ROADK = [['straight','Passes by'],['tjunction','T-junction (road ends at the plot)'],['deadend','Dead end / cul-de-sac'],['curve','Plot on an outer curve']];
+const NBR = [['unknown','Not known'],['vacant','Vacant plot'],['lower','Lower building'],['same','Same height'],['taller','Taller building']];
+const NEAR = [['temple','Temple'],['water','Lake, river or well'],['hospital','Hospital'],['cremation','Cremation ground'],['tallTree','Tall tree or pole'],['tower','Power tower or tall mast'],['highway','Busy highway or railway']];
+const SOIL = [['unknown','Not known'],['firm','Firm'],['rocky','Rocky'],['sandy','Sandy'],['clay','Clay / black cotton'],['filled','Filled-in ground']];
+const RLEV = [['unknown','Not known'],['above','Plot is above the road'],['level','Level with the road'],['below','Plot is below the road']];
+const siteBlank = () => ({soil:'unknown', roadLevel:'unknown', nbr:{N:'unknown',E:'unknown',S:'unknown',W:'unknown'}, near:{N:[],E:[],S:[],W:[]}});
+
+/* ===== state, undo ===== */
+let S, UNDO = [], REDO = [];
+function blank(){ return {name:'', option:'', note:'', plot:{unit:'ft', w:40, l:60, northBearing:0, northSource:'guess', roads:[{side:'S', width:30}], slope:{lowCompass:'flat', grade:'flat'}, setbacks:{N:0,E:0,S:0,W:0}, site:siteBlank()}, levels:LV0.map(a => ({id:a[0], name:a[1]})), items:[], nid:1}; }
+function fixState(o){
+  if(!Array.isArray(o.levels) || !o.levels.length) o.levels = LV0.map(a => ({id:a[0], name:a[1]}));
+  if(!o.levels.some(l => l.id==='G')) o.levels.splice(Math.min(1, o.levels.length), 0, {id:'G', name:'Ground'});
+  const sl = o.plot.slope = Object.assign({lowCompass:'flat', grade:'flat'}, o.plot.slope || {}); if(sl.lowSide){ sl.lowCompass = sl.lowSide; delete sl.lowSide; }
+  o.plot.setbacks = Object.assign({N:0,E:0,S:0,W:0}, o.plot.setbacks); o.plot.roads = (o.plot.roads || []).map(r => Object.assign({kind:'straight'}, r));
+  { const b = siteBlank(), st = o.plot.site = Object.assign(b, o.plot.site || {}); st.nbr = Object.assign(b.nbr, st.nbr); st.near = Object.assign({N:[],E:[],S:[],W:[]}, st.near); }
+  const ids = new Set(o.levels.map(l => l.id));
+  o.items.forEach(i => { i.doors = i.doors || []; i.windows = i.windows || []; if(i.k==='vertical'){ if(!ids.has(i.from)) i.from = 'G'; if(!ids.has(i.to)) i.to = i.from; } else if(i.k!=='plotpart' && !ids.has(i.lv)) i.lv = 'G'; });
+  return o; }
+function save(){ try{ localStorage.setItem('dvDesigner', JSON.stringify(S)); }catch(e){} }
+function load(){ try{ const s = JSON.parse(localStorage.getItem('dvDesigner')||'null'); if(s && s.plot && Array.isArray(s.items)) return fixState(s); }catch(e){} return null; }
+S = load() || blank();
+let LVL = 'G', SEL = null, MOD = 1, GUIDE = 'z8', DRAG = null, PAL_Q = '', VIEW = {z:1, px:0, py:0};
+const U = () => S.plot.unit;
+const esc = s => String(s==null?'':s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num = (v, d) => { const n = parseFloat(v); return isFinite(n) ? n : d; };
+const snap = v => Math.round(v/MOD)*MOD;
+const r3 = v => Math.round(v*1000)/1000;
+const lvIdx = id => S.levels.findIndex(l => l.id===id);
+const area = i => Math.round(i.w*i.h*100)/100;
+const subName = i => { const t = TX[i.t]; const s = t && t.subs.find(a => a[0]===i.sub); return s ? s[1] : ''; };
+const nameOf = i => { if(i.label) return i.label; const d = TX[i.t], sn = subName(i); if(!d) return i.t; if(d.fmt==='bare' && sn) return sn; if(d.fmt==='paren' && sn) return d.n+' ('+sn.toLowerCase()+')'; return ((sn ? sn+' ' : '') + d.n.toLowerCase()).replace(/^./, c => c.toUpperCase()); };
+const LVNAME = id => (S.levels.find(l => l.id===id) || {name:id}).name;
+const onLevel = i => i.k==='plotpart' || (i.k==='vertical' ? (lvIdx(i.from) <= lvIdx(LVL) && lvIdx(LVL) <= lvIdx(i.to)) : i.lv===LVL);
+const cur = () => S.items.find(i => i.id===SEL);
+function pushUndo(){ UNDO.push(JSON.stringify(S)); if(UNDO.length>100) UNDO.shift(); REDO = []; syncUndo(); }
+function restore(js){ S = fixState(JSON.parse(js)); if(lvIdx(LVL)<0) LVL = 'G'; if(!cur()) SEL = null; save(); renderAll(); }
+function undo(){ if(!UNDO.length) return; REDO.push(JSON.stringify(S)); restore(UNDO.pop()); }
+function redo(){ if(!REDO.length) return; UNDO.push(JSON.stringify(S)); restore(REDO.pop()); }
+function syncUndo(){ const a = document.getElementById('bu'), b = document.getElementById('br'); if(a) a.disabled = !UNDO.length; if(b) b.disabled = !REDO.length; }
+function toggleHelp(){ const h = document.getElementById('help'); h.style.display = h.style.display==='block' ? 'none' : 'block'; }
+
+/* ===== compass helpers: the drawing may be tilted away from true north ===== */
+const compassOfSide = s => (SIDEB[s] + S.plot.northBearing + 360) % 360;
+const dirName = (b, n) => (n===16 ? DIR16 : DIR8)[Math.round((((b%360)+360)%360)/(360/n)) % n];
+function bearingOf(cx, cy){ const P = S.plot; return ((Math.atan2(cx-P.w/2, -(cy-P.l/2))*180/Math.PI) + P.northBearing + 720) % 360; }
+function inCentre(cx, cy){ const P = S.plot; return Math.abs(cx-P.w/2) <= P.w*.15 && Math.abs(cy-P.l/2) <= P.l*.15; }
+function zoneOf(i, n){ const cx = i.x+i.w/2, cy = i.y+i.h/2; return inCentre(cx, cy) ? 'C' : dirName(bearingOf(cx, cy), n||8); }
+
+/* ===== items ===== */
+function addItem(t){
+  pushUndo();
+  const d = TX[t], P = S.plot, fu = P.unit==='m' ? 0.3048 : 1, rd = v => Math.round(v*fu*10)/10 || fu, w = rd(d.w), h = rd(d.h);
+  let lv = d.lvl && lvIdx(d.lvl) >= 0 ? d.lvl : LVL;
+  const it = {id:'i'+(S.nid++), k:d.k, t, sub:d.subs.length ? d.subs[0][0] : '', label:'', lv, from:lv, to:lv, x:snap(Math.max(0, (P.w-w)/2)), y:snap(Math.max(0, (P.l-h)/2)), w, h, facing:'', doors:[], windows:[]};
+  if(d.k==='vertical'){ it.from = LVL; it.to = LVL; }
+  if(d.k==='fixture' && d.lvl) LVL = lv;
+  if(d.k==='plotpart') it.lv = 'ALL';
+  S.items.push(it); SEL = it.id; save(); renderAll();
+}
+function delItem(){ if(!cur()) return; pushUndo(); S.items = S.items.filter(i => i.id!==SEL); SEL = null; save(); renderAll(); }
+function dupItem(){ const i = cur(); if(!i) return; pushUndo(); const c = JSON.parse(JSON.stringify(i)); c.id = 'i'+(S.nid++); c.x += MOD*2; c.y += MOD*2; S.items.push(c); SEL = c.id; save(); renderAll(); }
+function copyTo(id){ const i = cur(); if(!i || !id) return; pushUndo(); const c = JSON.parse(JSON.stringify(i)); c.id = 'i'+(S.nid++); if(c.k==='vertical'){ c.from = id; c.to = id; } else c.lv = id; S.items.push(c); LVL = id; SEL = c.id; save(); renderAll(); }
+function setF(k, v){ const i = cur(); if(!i) return; pushUndo();
+  if(['x','y','w','h'].includes(k)){ v = num(v, i[k]); if(k==='w'||k==='h') v = Math.max(MOD/4, v); if((k==='x'||k==='y') && i.k!=='plotpart') v = Math.max(0, v); }
+  i[k] = v; if(k==='t'){ const d = TX[v]; i.k = d.k; i.sub = d.subs.length ? d.subs[0][0] : ''; } save(); renderAll(); }
+function rotateItem(){ const i = cur(); if(!i) return; pushUndo(); const cx = i.x+i.w/2, cy = i.y+i.h/2, w = i.w; i.w = i.h; i.h = w; i.x = r3(cx-i.w/2); i.y = r3(cy-i.h/2);
+  if(i.k!=='plotpart'){ i.x = Math.max(0, i.x); i.y = Math.max(0, i.y); }
+  if(i.facing) i.facing = ROT[i.facing];
+  [i.doors||[], i.windows||[]].forEach((l, n) => l.forEach(o => { const flip = o.wall==='E' || o.wall==='W'; o.wall = ROT[o.wall]; if(flip){ o.at = r3(1-o.at); if(n===0) o.hinge = o.hinge==='start' ? 'end' : 'start'; } }));
+  save(); renderAll(); }
+const DW = () => S.plot.unit==='m' ? .9 : 3, WW = () => S.plot.unit==='m' ? 1.2 : 4;
+function addOp(type){ const i = cur(); if(!i) return; pushUndo(); i.windows = i.windows || []; if(type==='door') i.doors.push({wall:'S', at:.5, width:DW(), swing:'in', hinge:'start', kind:'room'}); else i.windows.push({wall:'N', at:.5, width:WW()}); save(); renderAll(); }
+function opOf(type, k){ const i = cur(); return i ? (type==='door' ? i.doors : i.windows)[k] : null; }
+function setOpLive(type, k, f, v){ const o = opOf(type, k); if(!o) return; o[f] = Math.min(1, Math.max(0, num(v, o[f]))); save(); renderCanvas(); }
+function setOp(type, k, f, v){ const o = opOf(type, k); if(!o) return; pushUndo(); o[f] = (f==='at' || f==='width') ? num(v, o[f]) : v; if(f==='at') o.at = Math.min(1, Math.max(0, o.at)); if(f==='width') o.width = Math.max(.1, o.width); save(); renderAll(); }
+const wallLen = (i, o) => (o.wall==='N' || o.wall==='S') ? i.w : i.h, EDGE = () => S.plot.unit==='m' ? .2 : .75;
+function placeOp(type, k, where){ const i = cur(), o = opOf(type, k); if(!i || !o) return; pushUndo(); const L = wallLen(i, o), m = Math.min(EDGE(), Math.max(0, (L-o.width)/2));
+  o.at = r3(where==='start' ? (m+o.width/2)/L : where==='end' ? (L-m-o.width/2)/L : .5); o.at = Math.min(1, Math.max(0, o.at)); save(); renderAll(); }
+function setOpDist(type, k, d, fromEnd){ const i = cur(), o = opOf(type, k); if(!i || !o) return; pushUndo(); const L = wallLen(i, o); let dist = Math.max(0, num(d, 0)); if(fromEnd) dist = L-dist-o.width; o.at = r3(Math.min(1, Math.max(0, (dist+o.width/2)/L))); save(); renderAll(); }
+const distFrom = (i, o, fromEnd) => { const L = wallLen(i, o), e = o.at*L-o.width/2; return Math.round((fromEnd ? L-e-o.width : e)*100)/100; };
+function delOp(type, k){ const i = cur(); if(!i) return; pushUndo(); (type==='door' ? i.doors : i.windows).splice(k, 1); save(); renderAll(); }
+function setP(path, v){ pushUndo(); const a = path.split('.'); let o = S.plot; for(let k=0;k<a.length-1;k++) o = o[a[k]]; const last = a[a.length-1];
+  if(typeof o[last]==='string') o[last] = v; else { let n = num(v, o[last]); if(last==='w' || last==='l') n = Math.max(1, n); else if(a[0]==='setbacks') n = Math.max(0, n); else if(last==='northBearing') n = ((n%360)+360)%360; o[last] = n; }
+  save(); renderAll(); }
+function togRoad(side){ pushUndo(); const r = S.plot.roads, k = r.findIndex(x => x.side===side); if(k<0) r.push({side, width:S.plot.unit==='m' ? 6 : 20, kind:'straight'}); else r.splice(k,1); save(); renderAll(); }
+function setRoadW(side, v){ const r = S.plot.roads.find(x => x.side===side); if(!r) return; pushUndo(); r.width = Math.max(.5, num(v, r.width)); save(); renderAll(); }
+function setRoadK(side, v){ const r = S.plot.roads.find(x => x.side===side); if(!r) return; pushUndo(); r.kind = v; save(); renderAll(); }
+function setSite(k, v){ pushUndo(); S.plot.site[k] = v; save(); renderAll(); }
+function setNbr(side, v){ pushUndo(); S.plot.site.nbr[side] = v; save(); renderAll(); }
+function togNear(side, id){ pushUndo(); const l = S.plot.site.near[side], k = l.indexOf(id); if(k<0) l.push(id); else l.splice(k, 1); save(); renderAll(); }
+function setSl(k, v){ pushUndo(); S.plot.slope[k] = v; save(); renderAll(); }
+function addLevel(){ pushUndo(); const n = S.levels.filter(l => /^F\d+$/.test(l.id)).length+1, id = 'F'+n, T = S.levels.findIndex(l => l.id==='T'); const name = ['First','Second','Third','Fourth','Fifth','Sixth'][n-1] || ('Floor '+n); S.levels.splice(T<0 ? S.levels.length : T, 0, {id, name}); LVL = id; save(); renderAll(); }
+function renLevel(){ const l = S.levels.find(x => x.id===LVL), n = prompt('Level name', l.name); if(n && n.trim()){ pushUndo(); l.name = n.trim().slice(0, 24); save(); renderAll(); } }
+function delLevel(){ if(['UG','G','T'].includes(LVL)) return; if(!confirm('Delete this level and its items?')) return; pushUndo(); S.items = S.items.filter(i => i.lv!==LVL && i.from!==LVL && i.to!==LVL); S.levels = S.levels.filter(l => l.id!==LVL); LVL = 'G'; SEL = null; save(); renderAll(); }
+function newDoc(){ if(S.items.length && !confirm('Start a new design? You can still undo it.')) return; pushUndo(); S = blank(); LVL = 'G'; SEL = null; VIEW = {z:1, px:0, py:0}; save(); renderAll(); }
+function convertUnit(u){ if(u===S.plot.unit) return; pushUndo(); const f = u==='m' ? 0.3048 : 1/0.3048, P = S.plot, r = v => Math.round(v*f*100)/100;
+  P.w = r(P.w); P.l = r(P.l); ['N','E','S','W'].forEach(s => { P.setbacks[s] = r(P.setbacks[s]); }); P.roads.forEach(x => { x.width = r(x.width); });
+  S.items.forEach(i => { i.x = r(i.x); i.y = r(i.y); i.w = r(i.w); i.h = r(i.h); (i.doors||[]).forEach(o => { o.width = r(o.width||3); }); (i.windows||[]).forEach(o => { o.width = r(o.width||4); }); }); P.unit = u; MOD = u==='m' ? .5 : 1; save(); renderAll(); }
+
+/* ===== merging: edge-adjacent rectangles with the same type and sub-type on one level form one space ===== */
+function touch(a, b){ const e = 1e-6, ox = Math.min(a.x+a.w, b.x+b.w) - Math.max(a.x, b.x), oy = Math.min(a.y+a.h, b.y+b.h) - Math.max(a.y, b.y);
+  return ((Math.abs(a.x+a.w-b.x)<e || Math.abs(b.x+b.w-a.x)<e) && oy>e) || ((Math.abs(a.y+a.h-b.y)<e || Math.abs(b.y+b.h-a.y)<e) && ox>e); }
+function groups(){ const sp = S.items.filter(i => i.k==='space'), par = {}; sp.forEach(i => par[i.id] = i.id);
+  const f = x => par[x]===x ? x : (par[x] = f(par[x]));
+  for(let a=0;a<sp.length;a++) for(let b=a+1;b<sp.length;b++){ const p = sp[a], q = sp[b]; if(p.lv===q.lv && p.t===q.t && p.sub===q.sub && touch(p, q)) par[f(p.id)] = f(q.id); }
+  const g = {}; sp.forEach(i => { const r = f(i.id); (g[r] = g[r] || []).push(i); });
+  const out = {}; let n = 1; Object.values(g).forEach(l => { const id = 'S'+(n++); l.forEach(i => { out[i.id] = id; }); }); return {of:out, list:Object.entries(g).map(([r,l]) => ({id:out[l[0].id], items:l, area:l.reduce((s,i) => s+i.w*i.h, 0)}))}; }
+
+/* ===== plot shape: base rectangle, plus extensions, minus corner cuts ===== */
+const parts = kind => S.items.filter(i => i.k==='plotpart' && i.t===kind);
+function inPlot(x, y){ const P = S.plot, e = 1e-6; if(parts('plot.cut').some(c => x > c.x+e && x < c.x+c.w-e && y > c.y+e && y < c.y+c.h-e)) return false;
+  if(x >= -e && x <= P.w+e && y >= -e && y <= P.l+e) return true; return parts('plot.ext').some(c => x >= c.x-e && x <= c.x+c.w+e && y >= c.y-e && y <= c.y+c.h+e); }
+function plotArea(){ const P = S.plot; let a = P.w*P.l; parts('plot.cut').forEach(c => { const ox = Math.max(0, Math.min(P.w, c.x+c.w)-Math.max(0, c.x)), oy = Math.max(0, Math.min(P.l, c.y+c.h)-Math.max(0, c.y)); a -= ox*oy; }); parts('plot.ext').forEach(c => { a += c.w*c.h; }); return a; }
+function isBuilt(i){ return (i.k==='space' && !/^open\./.test(i.t)) || (i.k==='vertical' && (i.t==='vert.stairs' || i.t==='vert.lift')); }
+function builtByLevel(){ const out = {}; S.levels.forEach(l => { out[l.id] = 0; }); S.items.filter(isBuilt).forEach(i => { S.levels.forEach((l, k) => { if(i.k==='vertical' ? (lvIdx(i.from) <= k && k <= lvIdx(i.to)) : i.lv===l.id) out[l.id] += i.w*i.h; }); }); return out; }
+
+/* ===== geometry checks (no Vastu here; rules live in DivyaVastu) ===== */
+function checks(){ const P = S.plot, out = [], sb = P.setbacks, items = S.items.filter(i => i.k!=='plotpart');
+  if(sb.N+sb.S >= P.l) out.push('The top and bottom margins use the whole plot length.');
+  if(sb.W+sb.E >= P.w) out.push('The left and right margins use the whole plot width.');
+  items.forEach(i => { let bad = 0, tot = 0; for(let a=0;a<=4;a++) for(let b=0;b<=4;b++){ tot++; if(!inPlot(i.x+i.w*Math.min(.999, Math.max(.001, a/4)), i.y+i.h*Math.min(.999, Math.max(.001, b/4)))) bad++; }
+    if(bad){ const cut = parts('plot.cut').some(c => Math.min(i.x+i.w, c.x+c.w)-Math.max(i.x, c.x) > 1e-6 && Math.min(i.y+i.h, c.y+c.h)-Math.max(i.y, c.y) > 1e-6); out.push(nameOf(i)+(cut ? ' sits in a corner cut.' : ' is outside the plot.')); }
+    else if(i.k==='space' && !/^open\./.test(i.t) && (i.x < sb.W-1e-6 || i.y < sb.N-1e-6 || i.x+i.w > P.w-sb.E+1e-6 || i.y+i.h > P.l-sb.S+1e-6)) out.push(nameOf(i)+' enters the margin.'); });
+  const sp = items.filter(i => i.k==='space');
+  for(let a=0;a<sp.length;a++) for(let b=a+1;b<sp.length;b++){ const p = sp[a], q = sp[b]; if(p.lv!==q.lv) continue; const ox = Math.min(p.x+p.w, q.x+q.w)-Math.max(p.x, q.x), oy = Math.min(p.y+p.h, q.y+q.h)-Math.max(p.y, q.y); if(ox>1e-6 && oy>1e-6) out.push(nameOf(p)+' overlaps '+nameOf(q)+' ('+LVNAME(p.lv)+').'); }
+  items.filter(i => i.k==='vertical' && i.t!=='vert.pool').forEach(v => { if(lvIdx(v.from) > lvIdx(v.to)) out.push(nameOf(v)+': the start level is above the end level.');
+    sp.filter(q => !/^open\./.test(q.t) && lvIdx(v.from) <= lvIdx(q.lv) && lvIdx(q.lv) <= lvIdx(v.to)).forEach(q => { const ox = Math.min(v.x+v.w, q.x+q.w)-Math.max(v.x, q.x), oy = Math.min(v.y+v.h, q.y+q.h)-Math.max(v.y, q.y); if(ox>1e-6 && oy>1e-6) out.push(nameOf(v)+' overlaps '+nameOf(q)+' ('+LVNAME(q.lv)+').'); }); });
+  sp.forEach(i => { [['door', i.doors], ['window', i.windows]].forEach(([n, l]) => (l||[]).forEach(o => { const len = (o.wall==='N' || o.wall==='S') ? i.w : i.h; if(o.at*len - o.width/2 < -1e-6 || o.at*len + o.width/2 > len+1e-6) out.push(nameOf(i)+': a '+n+' on the '+SIDE_NAME[o.wall].toLowerCase()+' wall does not fit the wall.'); })); });
+  return out; }
+
+/* ===== summary ===== */
+function summary(){ const pa = plotArea(), bl = builtByLevel(), un = U(); let ground = bl.G || 0, above = 0; S.levels.forEach(l => { if(l.id!=='UG' && l.id!=='T') above += bl[l.id]; });
+  return {plotArea:pa, builtByLevel:bl, coverage: pa ? ground/pa : 0, fsi: pa ? above/pa : 0, unit:un}; }
+
+/* ===== rendering ===== */
+function bbox(){ const P = S.plot; let a = 0, b = 0, c = P.w, d = P.l; parts('plot.ext').forEach(i => { a = Math.min(a, i.x); b = Math.min(b, i.y); c = Math.max(c, i.x+i.w); d = Math.max(d, i.y+i.h); }); return {a, b, c, d}; }
+function geom(){ const svg = document.getElementById('svg'), W = svg.clientWidth || 800, H = svg.clientHeight || 600, m = 74, bb = bbox(), BW = Math.max(bb.c-bb.a, .1), BH = Math.max(bb.d-bb.b, .1);
+  const sc0 = Math.max(.02, Math.min((W-2*m)/BW, (H-2*m)/BH)), sc = sc0*VIEW.z; return {W, H, sc, sc0, ox:(W-BW*sc)/2 - bb.a*sc + VIEW.px, oy:(H-BH*sc)/2 - bb.b*sc + VIEW.py}; }
+let RQ = 0; function schedRender(){ if(RQ) return; RQ = requestAnimationFrame(() => { RQ = 0; renderCanvas(); }); }
+function zoom(f, mx, my){ const g = geom(); if(mx===undefined){ mx = g.W/2; my = g.H/2; } const px = (mx-g.ox)/g.sc, py = (my-g.oy)/g.sc; VIEW.z = Math.min(20, Math.max(.2, VIEW.z*f)); const g2 = geom(); VIEW.px += mx-(g2.ox+px*g2.sc); VIEW.py += my-(g2.oy+py*g2.sc); renderCanvas(); }
+function fitView(){ VIEW = {z:1, px:0, py:0}; renderCanvas(); }
+
+function renderBanner(){ const b = document.getElementById('ban'), P = S.plot, t = [];
+  if(P.northSource==='guess') t.push('North is a guess. Set the compass bearing before you rely on any direction.');
+  if(P.w < 1 || P.l < 1) t.push('Plot size is not set.');
+  b.style.display = t.length ? 'block' : 'none'; b.textContent = t.join(' '); }
+function renderTabs(){ const gs = [['off','No guide'],['grid','3×3 grid'],['z8','8 zones'],['z16','16 zones']];
+  document.getElementById('tabs').innerHTML = S.levels.map(l => `<button class="${l.id===LVL?'on':''}" onclick="LVL='${l.id}';SEL=null;renderAll()">${esc(l.name)}</button>`).join('') + `<button onclick="addLevel()">+ Level</button><button onclick="renLevel()">Rename</button>` + (['UG','G','T'].includes(LVL) ? '' : `<button class="bad" onclick="delLevel()">Delete level</button>`)
+   + `<span style="flex:1"></span><button onclick="zoom(1.25)">+</button><button onclick="zoom(.8)">−</button><button onclick="fitView()">Fit</button>`
+   + `<label class="mut">Guide <select onchange="GUIDE=this.value;renderCanvas()">${gs.map(g => `<option value="${g[0]}" ${g[0]===GUIDE?'selected':''}>${g[1]}</option>`).join('')}</select></label> <label class="mut">Snap <select onchange="MOD=+this.value;renderAll()">${[.25,.5,1,2].map(v => `<option ${v===MOD?'selected':''}>${v}</option>`).join('')}</select> ${U()}</label>`; }
+
+function palHTML(){ const q = PAL_Q.trim().toLowerCase(), gs = []; TAX.forEach(d => { if(q && !(d.n.toLowerCase().includes(q) || d.g.toLowerCase().includes(q) || d.subs.some(s => s[1].toLowerCase().includes(q)))) return; let g = gs.find(x => x.g===d.g); if(!g){ g = {g:d.g, l:[]}; gs.push(g); } g.l.push(d); });
+  return gs.map(g => `<div class="sec">${esc(g.g)}</div><div class="pal">${g.l.map(d => `<button onclick="addItem('${d.t}')">${esc(d.n)}</button>`).join('')}</div>`).join('') || '<div class="mut">Nothing matches.</div>'; }
+function setPal(v){ PAL_Q = v; document.getElementById('palbox').innerHTML = palHTML(); }
+function renderLeft(){ const P = S.plot, inp = (path, v) => `<input type="number" value="${esc(v)}" step="any" onchange="setP('${path}', this.value)">`, tilt = Math.min(P.northBearing, 360-P.northBearing);
+  const sideC = s => dirName(compassOfSide(s), 8);
+  let h = `<h3>Plot</h3>
+   <div class="row"><label>Unit</label><select onchange="convertUnit(this.value)"><option ${P.unit==='ft'?'selected':''}>ft</option><option ${P.unit==='m'?'selected':''}>m</option></select></div>
+   <div class="row"><label>Width</label>${inp('w', P.w)}</div><div class="row"><label>Length</label>${inp('l', P.l)}</div>
+   <div class="row"><label>North bearing</label>${inp('northBearing', P.northBearing)}</div>
+   <div class="row"><label>Bearing from</label><select onchange="setP('northSource', this.value)">${['compass','sun','map','guess'].map(v => `<option ${P.northSource===v?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div class="mut" style="margin:-1px 0 4px">Bearing of the <b>top edge</b> of the drawing, clockwise from true north. Real plots are often tilted, so 0 is rare. Sight along the edge with a compass and use true north.</div>
+   <div class="mut">${tilt < .5 ? 'The plot is aligned with north.' : `Tilt ${Math.round(tilt*10)/10}° from north. Top edge faces ${dirName(P.northBearing, 16)}, right ${sideC('E')}, bottom ${sideC('S')}, left ${sideC('W')}.`}</div>
+   <h3>Road sides</h3><div class="chk">${['N','E','S','W'].map(s => { const r = P.roads.find(x => x.side===s); return `<div class="row"><label><input type="checkbox" ${r?'checked':''} onchange="togRoad('${s}')"> ${SIDE_NAME[s]}</label>${r ? `<input type="number" value="${r.width}" onchange="setRoadW('${s}', this.value)"> <span class="mut">${U()}</span>` : `<span class="mut">${sideC(s)} side</span>`}</div>${r ? `<div class="row"><label style="width:50px"></label><select onchange="setRoadK('${s}', this.value)">${ROADK.map(k => `<option value="${k[0]}" ${r.kind===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select></div>` : ''}`; }).join('')}</div>
+   <h3>Slope and margins</h3>
+   <div class="row"><label>Lowest toward</label><select onchange="setSl('lowCompass', this.value)">${['flat','N','NE','E','SE','S','SW','W','NW'].map(v => `<option ${P.slope.lowCompass===v?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div class="mut" style="margin:-1px 0 3px">Slope is in true compass directions.</div>
+   <div class="row"><label>Grade</label><select onchange="setSl('grade', this.value)">${['flat','gentle','steep'].map(v => `<option ${P.slope.grade===v?'selected':''}>${v}</option>`).join('')}</select></div>
+   <div class="grid2">${['N','E','S','W'].map(s => `<div class="row"><label style="width:50px">Gap ${SIDE_NAME[s].toLowerCase()}</label>${inp('setbacks.'+s, P.setbacks[s])}</div>`).join('')}</div>
+   <h3>Site</h3>
+   <div class="row"><label>Soil</label><select onchange="setSite('soil', this.value)">${SOIL.map(k => `<option value="${k[0]}" ${P.site.soil===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select></div>
+   <div class="row"><label>Plot vs road</label><select onchange="setSite('roadLevel', this.value)">${RLEV.map(k => `<option value="${k[0]}" ${P.site.roadLevel===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select></div>
+   <div class="mut" style="margin:2px 0">Next door, by drawing side (${['N','E','S','W'].map(s => SIDE_NAME[s].toLowerCase()+' '+sideC(s)).join(', ')}):</div>
+   ${['N','E','S','W'].map(s => `<div class="op"><div class="row"><label style="width:50px">${SIDE_NAME[s]}</label><select onchange="setNbr('${s}', this.value)">${NBR.map(k => `<option value="${k[0]}" ${P.site.nbr[s]===k[0]?'selected':''}>${k[1]}</option>`).join('')}</select></div><div class="chk">${NEAR.map(k => `<label class="mut" style="display:inline-block;margin-right:6px"><input type="checkbox" ${P.site.near[s].includes(k[0])?'checked':''} onchange="togNear('${s}','${k[0]}')"> ${k[1]}</label>`).join('')}</div></div>`).join('')}
+   <h3>Notes</h3><textarea placeholder="Site notes, neighbours, soil, anything to remember" onchange="S.note=this.value;save()">${esc(S.note||'')}</textarea>
+   <h3>Add to ${esc(LVNAME(LVL))}</h3><input placeholder="Search items" value="${esc(PAL_Q)}" oninput="setPal(this.value)" style="width:100%;padding:3px 6px;border:1px solid #cbd5e1;border-radius:5px;margin-bottom:4px"><div id="palbox">${palHTML()}</div>`;
+  document.getElementById('left').innerHTML = h; }
+
+function renderRight(){ const i = cur(), un = U(); let h = '';
+  if(i){ const d = TX[i.t], opts = TAX.filter(x => x.k===i.k).map(x => `<option value="${x.t}" ${x.t===i.t?'selected':''}>${esc(x.g+' · '+x.n)}</option>`).join('');
+    h += `<h3>Selected</h3><div class="row"><label>Type</label><select onchange="setF('t', this.value)">${opts}</select></div>`;
+    if(d && d.subs.length) h += `<div class="row"><label>Kind</label><select onchange="setF('sub', this.value)">${d.subs.map(s => `<option value="${s[0]}" ${s[0]===i.sub?'selected':''}>${esc(s[1])}</option>`).join('')}</select></div>`;
+    h += `<div class="row"><label>Label</label><input value="${esc(i.label)}" placeholder="${esc(nameOf({...i, label:''}))}" onchange="setF('label', this.value)"></div>
+      <div class="grid2"><div class="row"><label style="width:30px">x</label><input type="number" step="any" value="${i.x}" onchange="setF('x', this.value)"></div><div class="row"><label style="width:30px">y</label><input type="number" step="any" value="${i.y}" onchange="setF('y', this.value)"></div>
+      <div class="row"><label style="width:30px">w</label><input type="number" step="any" value="${i.w}" onchange="setF('w', this.value)"></div><div class="row"><label style="width:30px">h</label><input type="number" step="any" value="${i.h}" onchange="setF('h', this.value)"></div></div>
+      <div class="mut">Compass zone: <b>${zoneOf(i, 8)}</b> (16-zone: ${zoneOf(i, 16)}), taken from the centre of the item.</div>`;
+    if(i.k==='vertical') h += `<div class="row"><label>From</label><select onchange="setF('from', this.value)">${S.levels.map(l => `<option value="${l.id}" ${l.id===i.from?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div><div class="row"><label>To</label><select onchange="setF('to', this.value)">${S.levels.map(l => `<option value="${l.id}" ${l.id===i.to?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>`;
+    else if(i.k!=='plotpart') h += `<div class="row"><label>Level</label><select onchange="setF('lv', this.value)">${S.levels.map(l => `<option value="${l.id}" ${l.id===i.lv?'selected':''}>${esc(l.name)}</option>`).join('')}</select></div>`;
+    if(d && d.f){ const fb = i.facing ? compassOfSide(i.facing) : null; h += `<div class="row"><label>${esc(d.fl||'Faces')}</label><select onchange="setF('facing', this.value)">${['','N','E','S','W'].map(v => `<option value="${v}" ${v===i.facing?'selected':''}>${v ? SIDE_NAME[v].toLowerCase()+' of drawing' : 'not set'}</option>`).join('')}</select></div>${fb!==null ? `<div class="mut">Compass: <b>${dirName(fb, 8)}</b> (${Math.round(fb)}°)</div>` : ''}`; }
+    if(i.k==='space'){ const wl = ['N','E','S','W'], opt = cur => wl.map(x => `<option value="${x}" ${x===cur?'selected':''}>${SIDE_NAME[x].toLowerCase()}</option>`).join('');
+      h += `<h3>Doors and windows</h3>` + (i.doors||[]).map((o,k) => `<div class="op"><div class="row"><b style="width:46px">Door</b><select onchange="setOp('door',${k},'wall',this.value)">${opt(o.wall)}</select><select onchange="setOp('door',${k},'kind',this.value)">${['room','main','back','bath','balcony'].map(x => `<option ${x===o.kind?'selected':''}>${x}</option>`).join('')}</select><button class="bad" onclick="delOp('door',${k})">×</button></div>
+        <div class="row"><label style="width:46px">Size</label><input type="number" step="any" style="max-width:62px" value="${o.width}" onchange="setOp('door',${k},'width',this.value)"><button onclick="placeOp('door',${k},'start')">Start</button><button onclick="placeOp('door',${k},'middle')">Middle</button><button onclick="placeOp('door',${k},'end')">End</button></div>
+        <div class="row"><label style="width:46px">Slide</label><input type="range" min="0" max="1" step="0.01" value="${o.at}" onpointerdown="pushUndo()" oninput="setOpLive('door',${k},'at',this.value)" onchange="renderRight()"></div>
+        <div class="row"><label style="width:46px">Gap</label><input type="number" step="any" style="max-width:62px" value="${distFrom(i, o, false)}" onchange="setOpDist('door',${k},this.value,false)"><span class="mut">from ${(o.wall==='N'||o.wall==='S') ? 'left' : 'top'} end</span></div>
+        <div class="row"><label style="width:46px">Gap</label><input type="number" step="any" style="max-width:62px" value="${distFrom(i, o, true)}" onchange="setOpDist('door',${k},this.value,true)"><span class="mut">from ${(o.wall==='N'||o.wall==='S') ? 'right' : 'bottom'} end</span></div>
+        <div class="row"><label style="width:46px">Opens</label><select onchange="setOp('door',${k},'swing',this.value)"><option value="in" ${o.swing==='in'?'selected':''}>inward</option><option value="out" ${o.swing==='out'?'selected':''}>outward</option></select><label style="width:46px">Hinge</label><select onchange="setOp('door',${k},'hinge',this.value)"><option value="start" ${o.hinge==='start'?'selected':''}>left / top</option><option value="end" ${o.hinge==='end'?'selected':''}>right / bottom</option></select></div></div>`).join('')
+        + (i.windows||[]).map((o,k) => `<div class="op"><div class="row"><b style="width:46px">Window</b><select onchange="setOp('window',${k},'wall',this.value)">${opt(o.wall)}</select><label style="width:34px">Size</label><input type="number" step="any" style="max-width:54px" value="${o.width}" onchange="setOp('window',${k},'width',this.value)"><button class="bad" onclick="delOp('window',${k})">×</button></div>
+        <div class="row"><label style="width:46px">At</label><button onclick="placeOp('window',${k},'start')">Start</button><button onclick="placeOp('window',${k},'middle')">Middle</button><button onclick="placeOp('window',${k},'end')">End</button></div>
+        <div class="row"><label style="width:46px">Slide</label><input type="range" min="0" max="1" step="0.01" value="${o.at}" onpointerdown="pushUndo()" oninput="setOpLive('window',${k},'at',this.value)" onchange="renderRight()"></div>
+        <div class="row"><label style="width:46px">Gap</label><input type="number" step="any" style="max-width:62px" value="${distFrom(i, o, false)}" onchange="setOpDist('window',${k},this.value,false)"><span class="mut">from ${(o.wall==='N'||o.wall==='S') ? 'left' : 'top'} end</span></div></div>`).join('')
+        + `<div class="row"><button onclick="addOp('door')">+ Door</button><button onclick="addOp('window')">+ Window</button></div>`; }
+    if(i.k==='space') h += `<div class="mut">Area ${area(i)} sq ${un}</div>`;
+    h += `<div class="row"><button onclick="rotateItem()">Rotate 90°</button><button onclick="dupItem()">Duplicate</button><button class="bad" onclick="delItem()">Delete</button></div>`;
+    if(i.k!=='plotpart') h += `<div class="row"><label>Copy to</label><select onchange="copyTo(this.value)"><option value="">level...</option>${S.levels.filter(l => l.id!==i.lv).map(l => `<option value="${l.id}">${esc(l.name)}</option>`).join('')}</select></div>`; }
+  else h += `<h3>Selected</h3><div class="mut">Click an item on the drawing, or add one from the left. Drag to move, drag the blue corner to resize.</div>`;
+  const gr = groups(), here = S.items.filter(onLevel);
+  h += `<h3>On this level (${here.length})</h3><table>${here.map(x => `<tr class="it ${x.id===SEL?'sel':''}" onclick="SEL='${x.id}';renderAll()"><td>${esc(nameOf(x))}</td><td class="mut">${zoneOf(x, 8)}</td><td style="text-align:right">${x.k==='space' ? area(x) : ''}</td></tr>`).join('') || '<tr><td class="mut">Nothing yet.</td></tr>'}</table>`;
+  const merged = gr.list.filter(q => q.items.length>1); if(merged.length) h += `<div class="mut" style="margin-top:4px">Merged spaces: ${merged.map(q => esc(nameOf(q.items[0]))+' ('+LVNAME(q.items[0].lv)+') '+Math.round(q.area*100)/100).join('; ')}</div>`;
+  const sm = summary(), f1 = v => Math.round(v*10)/10;
+  h += `<h3>Areas</h3><table><tr><td>Plot area</td><td style="text-align:right">${f1(sm.plotArea)} sq ${un}</td></tr>${S.levels.filter(l => sm.builtByLevel[l.id]).map(l => `<tr><td>Built, ${esc(l.name)}</td><td style="text-align:right">${f1(sm.builtByLevel[l.id])}</td></tr>`).join('')}<tr><td>Ground coverage</td><td style="text-align:right">${Math.round(sm.coverage*100)}%</td></tr><tr><td>FSI (floors above ground)</td><td style="text-align:right">${Math.round(sm.fsi*100)/100}</td></tr></table>`;
+  const ch = checks(); h += `<h3>Geometry checks</h3>` + (ch.length ? ch.map(c => `<div class="warn">${esc(c)}</div>`).join('') : '<div class="ok">No overlaps or out-of-plot items.</div>');
+  document.getElementById('right').innerHTML = h; }
+function renderAll(){ document.getElementById('hn').value = S.name; document.getElementById('ho').value = S.option; renderBanner(); renderTabs(); renderLeft(); renderCanvas(); renderRight(); syncUndo(); }
+
+/* ===== pointer: move, resize, pan, zoom ===== */
+const svg = document.getElementById('svg');
+function snapEdges(it, nx, ny, mode){ const g = geom(), thr = 7/g.sc, P = S.plot, oth = S.items.filter(o => o!==it && o.k!=='plotpart' && onLevel(o)), xs = [0, P.w], ys = [0, P.l];
+  oth.forEach(o => { xs.push(o.x, o.x+o.w); ys.push(o.y, o.y+o.h); });
+  const best = (v, c) => { let b = null, d = thr; c.forEach(q => { const e = Math.abs(q-v); if(e < d){ d = e; b = q; } }); return b; };
+  if(mode==='move'){ const a = best(nx, xs), b = best(nx+it.w, xs), c = best(ny, ys), d = best(ny+it.h, ys); if(a!==null) nx = a; else if(b!==null) nx = b-it.w; if(c!==null) ny = c; else if(d!==null) ny = d-it.h; return [nx, ny]; }
+  const b = best(nx+it.w, xs), d = best(ny+it.h, ys); return [b!==null ? b-it.x : nx+it.w-it.x, d!==null ? d-it.y : ny+it.h-it.y]; }
+svg.addEventListener('pointerdown', e => { const t = e.target, hid = t.getAttribute && t.getAttribute('data-h'), id = hid || (t.getAttribute && t.getAttribute('data-id')), g = geom();
+  if(!id){ DRAG = {mode:'pan', sx:e.clientX, sy:e.clientY, px:VIEW.px, py:VIEW.py, moved:false}; svg.setPointerCapture(e.pointerId); return; }
+  const it = S.items.find(x => x.id===id); pushUndo(); SEL = id; DRAG = {id, mode:hid ? 'resize' : 'move', sx:e.clientX, sy:e.clientY, x:it.x, y:it.y, w:it.w, h:it.h, sc:g.sc, moved:false}; svg.setPointerCapture(e.pointerId); renderAll(); });
+svg.addEventListener('pointermove', e => { if(!DRAG) return;
+  if(DRAG.mode==='pan'){ const dx = e.clientX-DRAG.sx, dy = e.clientY-DRAG.sy; if(Math.abs(dx)+Math.abs(dy) > 3) DRAG.moved = true; if(DRAG.moved){ VIEW.px = DRAG.px+dx; VIEW.py = DRAG.py+dy; schedRender(); } return; }
+  const it = S.items.find(x => x.id===DRAG.id), dx = (e.clientX-DRAG.sx)/DRAG.sc, dy = (e.clientY-DRAG.sy)/DRAG.sc; if(Math.abs(dx)+Math.abs(dy) > 1e-6) DRAG.moved = true;
+  if(DRAG.mode==='move'){ let nx = snap(DRAG.x+dx), ny = snap(DRAG.y+dy); if(!e.altKey){ const q = snapEdges(it, nx, ny, 'move'); nx = q[0]; ny = q[1]; } if(it.k!=='plotpart'){ nx = Math.max(0, nx); ny = Math.max(0, ny); } it.x = r3(nx); it.y = r3(ny); }
+  else { let nw = snap(DRAG.w+dx), nh = snap(DRAG.h+dy); it.w = Math.max(MOD/4, r3(nw)); it.h = Math.max(MOD/4, r3(nh)); if(!e.altKey){ const q = snapEdges(it, it.x, it.y, 'resize'); it.w = Math.max(MOD/4, r3(q[0])); it.h = Math.max(MOD/4, r3(q[1])); } }
+  schedRender(); });
+svg.addEventListener('pointerup', e => { if(!DRAG) return; const d = DRAG; DRAG = null;
+  if(d.mode==='pan'){ if(!d.moved){ SEL = null; renderAll(); } return; }
+  if(!d.moved){ UNDO.pop(); syncUndo(); } else save(); renderAll(); });
+svg.addEventListener('wheel', e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.15 : 1/1.15, e.clientX-r.left, e.clientY-r.top); }, {passive:false});
+document.addEventListener('keydown', e => { const tag = document.activeElement.tagName, typing = /INPUT|SELECT|TEXTAREA/.test(tag);
+  if((e.ctrlKey || e.metaKey) && !typing){ const k = e.key.toLowerCase(); if(k==='z'){ e.shiftKey ? redo() : undo(); e.preventDefault(); return; } if(k==='y'){ redo(); e.preventDefault(); return; } }
+  const i = cur(); if(!i || typing) return;
+  const k = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[e.key];
+  if(k){ pushUndo(); i.x = r3(i.x+k[0]*MOD); i.y = r3(i.y+k[1]*MOD); if(i.k!=='plotpart'){ i.x = Math.max(0, i.x); i.y = Math.max(0, i.y); } save(); renderAll(); e.preventDefault(); }
+  else if(e.key==='Delete' || e.key==='Backspace'){ delItem(); e.preventDefault(); }
+  else if(e.key==='r' || e.key==='R'){ rotateItem(); } });
+document.getElementById('hn').onchange = function(){ pushUndo(); S.name = this.value; save(); };
+document.getElementById('ho').onchange = function(){ pushUndo(); S.option = this.value; save(); };
+window.addEventListener('resize', renderCanvas);
+
+/* ===== export / import ===== */
+function buildFile(){ const gr = groups(), P = S.plot, sm = summary(), side = {N:0, E:0, S:0, W:0};
+  const sideInfo = s => ({side:s, compassBearing:Math.round(compassOfSide(s)*10)/10, compass:dirName(compassOfSide(s), 8)});
+  const items = S.items.filter(i => i.k!=='plotpart').map(i => { const o = {id:i.id, kind:i.k, type:i.t, sub:i.sub||'', label:i.label||'', name:nameOf(i), x:r3(i.x), y:r3(i.y), w:r3(i.w), h:r3(i.h)};
+    if(i.k==='vertical'){ o.from = i.from; o.to = i.to; } else o.level = i.lv;
+    if(i.k==='space'){ o.group = gr.of[i.id]; o.doors = (i.doors||[]).map(d => ({wall:d.wall, at:d.at, gapFromStart:distFrom(i, d, false), width:d.width, swing:d.swing, hinge:d.hinge, kind:d.kind})); o.windows = (i.windows||[]).map(d => ({wall:d.wall, at:d.at, gapFromStart:distFrom(i, d, false), width:d.width})); }
+    if(i.facing){ o.facing = i.facing; o.facingMeans = (TX[i.t] && TX[i.t].fl) || 'Faces'; o.facingCompass = Math.round(compassOfSide(i.facing)*10)/10; o.facingDir = dirName(compassOfSide(i.facing), 8); }
+    o.zone8 = zoneOf(i, 8); o.zone16 = zoneOf(i, 16); return o; });
+  const used = [...new Set(items.map(i => i.type))].map(t => ({t, n:TX[t].n, k:TX[t].k, g:TX[t].g, subs:TX[t].subs.map(s => s[0])}));
+  const unknown = []; if(P.northSource==='guess') unknown.push('northBearing (guessed)'); if(P.slope.lowCompass==='flat' && P.slope.grade!=='flat') unknown.push('slope direction'); if(P.site.soil==='unknown') unknown.push('soil'); if(P.site.roadLevel==='unknown') unknown.push('plot level against the road'); if(['N','E','S','W'].every(s => P.site.nbr[s]==='unknown')) unknown.push('neighbours');
+  return {format:'divyavastu-survey', v:2, taxonomy:TAXV, app:APP,
+    meta:{name:S.name, option:S.option, surveyed:new Date().toISOString().slice(0,10), by:'Astrogaami', note:S.note||''},
+    plot:{unit:P.unit, w:P.w, l:P.l, northBearing:P.northBearing, northSource:P.northSource, sideConvention:'drawing-top', sideCompass:{N:sideInfo('N'), E:sideInfo('E'), S:sideInfo('S'), W:sideInfo('W')},
+      roads:P.roads.map(r => Object.assign({width:r.width, kind:r.kind||'straight'}, sideInfo(r.side))),
+      site:{soil:P.site.soil, roadLevel:P.site.roadLevel, sides:['N','E','S','W'].map(s => Object.assign({neighbour:P.site.nbr[s], near:P.site.near[s].slice()}, sideInfo(s)))}, slope:{lowCompass:P.slope.lowCompass, grade:P.slope.grade}, setbacks:P.setbacks,
+      parts:parts('plot.cut').concat(parts('plot.ext')).map(i => ({kind:i.t==='plot.cut' ? 'cut' : 'ext', x:r3(i.x), y:r3(i.y), w:r3(i.w), h:r3(i.h), zone8:zoneOf(i, 8)})),
+      area:r3(sm.plotArea)},
+    summary:{builtByLevel:Object.fromEntries(Object.entries(sm.builtByLevel).map(([k, v]) => [k, r3(v)])), groundCoverage:r3(sm.coverage), fsi:r3(sm.fsi)},
+    levels:S.levels.map(l => ({id:l.id, name:l.name})), types:used, items, unknown}; }
+function dl(name, text, mime){ const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], {type:mime})); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const fname = ext => ((S.name||'house') + (S.option ? '_'+S.option : '')).replace(/[^A-Za-z0-9 ._-]/g, '').trim().replace(/\s+/g, '_') + ext;
+function exportJson(){ const c = checks(); if(c.length && !confirm('There are geometry warnings:\n\n'+c.slice(0,6).join('\n')+'\n\nExport anyway?')) return; dl('DivyaVastu_survey_'+fname('.json'), JSON.stringify(buildFile(), null, 1), 'application/json'); }
+function exportSvg(){ const g = geom(), clone = document.getElementById('svg').cloneNode(true), ui = clone.querySelector('#ui'); if(ui) ui.remove();
+  const txt = '<svg xmlns="http://www.w3.org/2000/svg" width="'+g.W+'" height="'+g.H+'" viewBox="0 0 '+g.W+' '+g.H+'" font-family="system-ui,sans-serif"><rect width="100%" height="100%" fill="#fff"/>'+clone.innerHTML+'<text x="'+(g.W-8)+'" y="'+(g.H-6)+'" font-size="9" text-anchor="end" fill="rgba(100,116,139,.55)">www.astrogaami.com | astrogaami@gmail.com | +91-8500-74-1729</text></svg>'; dl('DivyaVastu_sketch_'+fname('.svg'), txt, 'image/svg+xml'); }
+function importFile(inp){ const f = inp.files[0]; if(!f) return; const rd = new FileReader(); rd.onload = () => { try{ loadFile(JSON.parse(rd.result)); }catch(e){ alert('Not a valid survey file: '+e.message); } inp.value = ''; }; rd.readAsText(f); }
+function loadFile(o){ if(!o || o.format!=='divyavastu-survey') throw new Error('wrong format'); if(o.v!==2) throw new Error('this file is version '+o.v+'; the Designer reads version 2');
+  const n = blank(), dropped = []; n.name = o.meta.name||''; n.option = o.meta.option||''; n.note = o.meta.note||'';
+  const sl = o.plot.slope || {}; Object.assign(n.plot, {unit:o.plot.unit, w:o.plot.w, l:o.plot.l, northBearing:o.plot.northBearing||0, northSource:o.plot.northSource||'guess', roads:(o.plot.roads||[]).map(r => ({side:r.side, width:r.width, kind:r.kind||'straight'})), slope:{lowCompass:sl.lowCompass || sl.lowSide || 'flat', grade:sl.grade || 'flat'}, setbacks:Object.assign({N:0,E:0,S:0,W:0}, o.plot.setbacks)});
+  n.levels = (o.levels||[]).map(l => ({id:l.id, name:l.name}));
+  { const st = n.plot.site = siteBlank(), si = (o.plot.site || {}); st.soil = si.soil || 'unknown'; st.roadLevel = si.roadLevel || 'unknown'; (si.sides || []).forEach(x => { if(st.nbr[x.side]!==undefined){ st.nbr[x.side] = x.neighbour || 'unknown'; st.near[x.side] = (x.near || []).slice(); } }); }
+  (o.items||[]).forEach(i => { if(!TX[i.type]){ dropped.push(i.type); return; } n.items.push({id:'i'+(n.nid++), k:i.kind, t:i.type, sub:i.sub||'', label:i.label||'', lv:i.level||i.from||'G', from:i.from||i.level||'G', to:i.to||i.level||'G', x:i.x, y:i.y, w:i.w, h:i.h, facing:i.facing||'', doors:(i.doors||[]).map(d => ({wall:d.wall, at:d.at, width:d.width||3, swing:d.swing||'in', hinge:d.hinge||'start', kind:d.kind||'room'})), windows:(i.windows||[]).map(d => ({wall:d.wall, at:d.at, width:d.width||4}))}); });
+  ((o.plot||{}).parts||[]).forEach(p => n.items.push({id:'i'+(n.nid++), k:'plotpart', t:p.kind==='cut' ? 'plot.cut' : 'plot.ext', sub:'', label:'', lv:'ALL', from:'ALL', to:'ALL', x:p.x, y:p.y, w:p.w, h:p.h, facing:'', doors:[], windows:[]}));
+  pushUndo(); S = fixState(n); LVL = 'G'; SEL = null; VIEW = {z:1, px:0, py:0}; MOD = S.plot.unit==='m' ? .5 : 1; save(); renderAll();
+  if(dropped.length) alert('Skipped items with unknown types: '+[...new Set(dropped)].join(', ')); }
+const IC = {'living.hall':'🛋️','sleep.bedroom':'🛏️','cook.kitchen':'🔥','cook.dining':'🍽️','cook.pantry':'🥫','wet.toilet':'🚽','wet.bath':'🚿','wet.utility':'🧺','sacred.puja':'🪔','work.study':'📚','store.store':'📦','circ.passage':'⇄','open.balcony':'🌿','open.courtyard':'☀️','open.garden':'🌳','open.parking':'🚗','open.terrace':'☀️','open.pocket':'▫️',
+ 'fix.stove':'🔥','fix.sink':'🚰','fix.fridge':'🧊','fix.cylinder':'⛽','fix.washing':'🧺','fix.geyser':'♨️','fix.wc':'🚽','fix.basin':'🚰','fix.idol':'🪔','furn.bed':'','furn.wardrobe':'🚪','furn.cabinet':'🗄️','furn.counter':'','furn.sofa':'🛋️','furn.tv':'📺','furn.dining':'🍽️','furn.desk':'💻','fix.safe':'🔒','fix.shoe':'👟','fix.mirror':'🪞','fix.aquarium':'🐟','fix.maingate':'🚪','fix.tree':'🌳','fix.borewell':'💧','fix.sump':'💧','fix.otank':'🛢️','fix.septic':'🕳️','fix.dustbin':'🗑️','fix.inverter':'🔋','fix.generator':'⚡','fix.meter':'⚡','fix.acout':'❄️','fix.solar':'☀️','vert.lift':'🛗','vert.pool':'🏊'};
+const EPS = 1e-6;
+function subIv(a, b, iv){ let out = [[a, b]]; iv.forEach(([c, d]) => { const n = []; out.forEach(([p, q]) => { if(d<=p+EPS || c>=q-EPS){ n.push([p, q]); return; } if(c>p+EPS) n.push([p, c]); if(d<q-EPS) n.push([d, q]); }); out = n; }); return out.filter(v => v[1]-v[0] > EPS); }
+function extSegs(i, built){ const segs = [], cov = {N:[], S:[], W:[], E:[]};
+  built.forEach(j => { if(j===i) return;
+    const ox = [Math.max(i.x, j.x), Math.min(i.x+i.w, j.x+j.w)], oy = [Math.max(i.y, j.y), Math.min(i.y+i.h, j.y+j.h)];
+    if(Math.abs(j.y+j.h-i.y) < EPS && ox[1]-ox[0] > EPS) cov.N.push(ox);
+    if(Math.abs(j.y-(i.y+i.h)) < EPS && ox[1]-ox[0] > EPS) cov.S.push(ox);
+    if(Math.abs(j.x+j.w-i.x) < EPS && oy[1]-oy[0] > EPS) cov.W.push(oy);
+    if(Math.abs(j.x-(i.x+i.w)) < EPS && oy[1]-oy[0] > EPS) cov.E.push(oy); });
+  subIv(i.x, i.x+i.w, cov.N).forEach(([a, b]) => segs.push([a, i.y, b, i.y]));
+  subIv(i.x, i.x+i.w, cov.S).forEach(([a, b]) => segs.push([a, i.y+i.h, b, i.y+i.h]));
+  subIv(i.y, i.y+i.h, cov.W).forEach(([a, b]) => segs.push([i.x, a, i.x, b]));
+  subIv(i.y, i.y+i.h, cov.E).forEach(([a, b]) => segs.push([i.x+i.w, a, i.x+i.w, b]));
+  return segs; }
+function sharedSeg(a, b){ const ox = [Math.max(a.x, b.x), Math.min(a.x+a.w, b.x+b.w)], oy = [Math.max(a.y, b.y), Math.min(a.y+a.h, b.y+b.h)];
+  if((Math.abs(a.y+a.h-b.y) < EPS || Math.abs(b.y+b.h-a.y) < EPS) && ox[1]-ox[0] > EPS){ const y = Math.abs(a.y+a.h-b.y) < EPS ? b.y : a.y; return [ox[0], y, ox[1], y]; }
+  if((Math.abs(a.x+a.w-b.x) < EPS || Math.abs(b.x+b.w-a.x) < EPS) && oy[1]-oy[0] > EPS){ const x = Math.abs(a.x+a.w-b.x) < EPS ? b.x : a.x; return [x, oy[0], x, oy[1]]; }
+  return null; }
+/* a door: gap in the wall plus the swing; returns svg */
+function doorSvg(i, o, g){ const X = x => g.ox+x*g.sc, Y = y => g.oy+y*g.sc, w = Math.max(o.width||3, .1)*g.sc;
+  const hor = o.wall==='N' || o.wall==='S', len = (hor ? i.w : i.h)*g.sc, c0 = (hor ? X(i.x) : Y(i.y)) + len*o.at - w/2;
+  const wy = o.wall==='N' ? Y(i.y) : o.wall==='S' ? Y(i.y+i.h) : null, wx = o.wall==='W' ? X(i.x) : o.wall==='E' ? X(i.x+i.w) : null;
+  const inward = {N:[0,1], S:[0,-1], W:[1,0], E:[-1,0]}[o.wall], v = o.swing==='out' ? [-inward[0], -inward[1]] : inward;
+  const along = hor ? [1, 0] : [0, 1], hs = o.hinge==='end' ? -1 : 1;
+  const P0 = hor ? [c0, wy] : [wx, c0], P1 = [P0[0]+along[0]*w, P0[1]+along[1]*w], H = hs>0 ? P0 : P1, u = [along[0]*hs, along[1]*hs];
+  let s = `<line x1="${P0[0]}" y1="${P0[1]}" x2="${P1[0]}" y2="${P1[1]}" stroke="#fff" stroke-width="7"/>`;
+  const tip = [H[0]+v[0]*w, H[1]+v[1]*w], pts = []; for(let k=0;k<=10;k++){ const t = k/10*Math.PI/2; pts.push([H[0]+w*(Math.cos(t)*u[0]+Math.sin(t)*v[0]), H[1]+w*(Math.cos(t)*u[1]+Math.sin(t)*v[1])].map(n => Math.round(n*10)/10).join(',')); }
+  s += `<line x1="${H[0]}" y1="${H[1]}" x2="${tip[0]}" y2="${tip[1]}" stroke="#b45309" stroke-width="2"/><polyline points="${pts.join(' ')}" fill="none" stroke="#b45309" stroke-width="1" stroke-dasharray="3 3"/>`;
+  if(o.kind==='main') s += `<circle cx="${(P0[0]+P1[0])/2}" cy="${(P0[1]+P1[1])/2}" r="3.5" fill="#7c3aed"/>`;
+  return s; }
+function winSvg(i, o, g){ const X = x => g.ox+x*g.sc, Y = y => g.oy+y*g.sc, w = Math.max(o.width||4, .1)*g.sc, hor = o.wall==='N' || o.wall==='S', len = (hor ? i.w : i.h)*g.sc, c0 = (hor ? X(i.x) : Y(i.y)) + len*o.at - w/2;
+  const wy = o.wall==='N' ? Y(i.y) : o.wall==='S' ? Y(i.y+i.h) : null, wx = o.wall==='W' ? X(i.x) : o.wall==='E' ? X(i.x+i.w) : null;
+  return hor ? `<rect x="${c0}" y="${wy-2.5}" width="${w}" height="5" fill="#22d3ee" stroke="#0e7490" stroke-width=".6"/>` : `<rect x="${wx-2.5}" y="${c0}" width="5" height="${w}" fill="#22d3ee" stroke="#0e7490" stroke-width=".6"/>`; }
+function zoneOverlay(g, n){ const P = S.plot, sc = g.sc, cx = g.ox+P.w*sc/2, cy = g.oy+P.l*sc/2, R = Math.hypot(P.w, P.l)*sc, step = 360/n, nb = P.northBearing;
+  let s = `<clipPath id="pc"><rect x="${g.ox}" y="${g.oy}" width="${P.w*sc}" height="${P.l*sc}"/></clipPath><g clip-path="url(#pc)" stroke="#a78bfa" stroke-width="1" stroke-dasharray="4 4" opacity=".75">`;
+  for(let k=0;k<n;k++){ const th = ((k+.5)*step-nb)*Math.PI/180; s += `<line x1="${cx}" y1="${cy}" x2="${cx+R*Math.sin(th)}" y2="${cy-R*Math.cos(th)}"/>`; }
+  s += `</g><rect x="${cx-P.w*sc*.15}" y="${cy-P.l*sc*.15}" width="${P.w*sc*.3}" height="${P.l*sc*.3}" fill="#fde68a" fill-opacity=".25" stroke="#d97706" stroke-dasharray="4 3"/>`;
+  for(let k=0;k<n;k++){ const th = (k*step-nb)*Math.PI/180, sn = Math.sin(th), cs = -Math.cos(th), tx = Math.abs(sn)<1e-9 ? 1e9 : (sn>0 ? P.w*sc/2 : P.w*sc/2)/Math.abs(sn), ty = Math.abs(cs)<1e-9 ? 1e9 : (P.l*sc/2)/Math.abs(cs), t = Math.min(tx, ty)*.8;
+    s += `<text x="${cx+sn*t}" y="${cy+cs*t+4}" font-size="${n===8 ? 12 : 10}" font-weight="800" text-anchor="middle" fill="#6d28d9" opacity=".8" pointer-events="none">${dirName(k*step, n)}</text>`; }
+  return s+`<text x="${cx}" y="${cy+3}" font-size="9" font-weight="800" text-anchor="middle" fill="#92400e" pointer-events="none">CENTRE</text>`; }
+function renderCanvas(){
+  const g = geom(), P = S.plot, X = x => g.ox+x*g.sc, Y = y => g.oy+y*g.sc, sc = g.sc, un = U(), dec = n => Math.round(n*10)/10; let s = '';
+  s += `<defs><pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".8" fill="#cbd5e1"/></pattern><pattern id="hat" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#94a3b8" stroke-width="1.2"/></pattern></defs>`;
+  // roads
+  const bb = bbox();
+  P.roads.forEach(r => { const t = 22, wd = Math.max(12, Math.min(90, r.width*sc)), pw = P.w*sc, ph = P.l*sc; let rx, ry, rw, rh, cl;
+    if(r.side==='N'){ rx = X(0); ry = Y(bb.b)-t-wd; rw = pw; rh = wd; cl = [rx, ry+wd/2, rx+rw, ry+wd/2]; } else if(r.side==='S'){ rx = X(0); ry = Y(bb.d)+t; rw = pw; rh = wd; cl = [rx, ry+wd/2, rx+rw, ry+wd/2]; }
+    else if(r.side==='E'){ rx = X(bb.c)+t; ry = Y(0); rw = wd; rh = ph; cl = [rx+wd/2, ry, rx+wd/2, ry+rh]; } else { rx = X(bb.a)-t-wd; ry = Y(0); rw = wd; rh = ph; cl = [rx+wd/2, ry, rx+wd/2, ry+rh]; }
+    s += `<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="#e2e8f0"/><line x1="${cl[0]}" y1="${cl[1]}" x2="${cl[2]}" y2="${cl[3]}" stroke="#94a3b8" stroke-dasharray="8 6"/><text x="${rx+rw/2}" y="${ry+rh/2+3}" text-anchor="middle" font-size="8.5" font-weight="800" fill="#64748b" ${rw<rh ? `transform="rotate(-90 ${rx+rw/2} ${ry+rh/2})"` : ''}>ROAD ${r.width} ${un}${r.kind && r.kind!=='straight' ? ' · '+(ROADK.find(k => k[0]===r.kind)||['',''])[1].split(' (')[0] : ''}</text>`; });
+  // plot and margins
+  parts('plot.ext').forEach(i => { s += `<rect x="${X(i.x)}" y="${Y(i.y)}" width="${i.w*sc}" height="${i.h*sc}" fill="#eef2f7" stroke="#64748b" stroke-width="2"/>`; });
+  s += `<rect x="${X(0)}" y="${Y(0)}" width="${P.w*sc}" height="${P.l*sc}" fill="#eef2f7" stroke="#64748b" stroke-width="2"/>`;
+  parts('plot.ext').forEach(i => { const ox = Math.max(0, Math.min(P.w, i.x+i.w)-Math.max(0, i.x)), oy = Math.max(0, Math.min(P.l, i.y+i.h)-Math.max(0, i.y)); if(ox>0 && oy>0) s += `<rect x="${X(Math.max(0, i.x))}" y="${Y(Math.max(0, i.y))}" width="${ox*sc}" height="${oy*sc}" fill="#eef2f7"/>`; });
+  P.setbacks && [['N', X(P.w/2), Y(P.setbacks.N/2)+3], ['S', X(P.w/2), Y(P.l-P.setbacks.S/2)+3], ['W', X(P.setbacks.W/2), Y(P.l/2)], ['E', X(P.w-P.setbacks.E/2), Y(P.l/2)]].forEach(([k, x, y]) => { if(P.setbacks[k]*sc < 12) return; const v = k==='W' || k==='E'; s += `<text x="${x}" y="${y}" text-anchor="middle" font-size="8" font-weight="700" fill="#94a3b8" ${v ? `transform="rotate(-90 ${x} ${y})"` : ''}>open ${dec(P.setbacks[k])} ${un}</text>`; });
+  const sb = P.setbacks; if(sb.N||sb.E||sb.S||sb.W) s += `<rect x="${X(sb.W)}" y="${Y(sb.N)}" width="${Math.max(0, P.w-sb.W-sb.E)*sc}" height="${Math.max(0, P.l-sb.N-sb.S)*sc}" fill="#fff" fill-opacity=".55" stroke="#94a3b8" stroke-dasharray="5 4"/>`;
+  S.items.filter(i => i.k==='plotpart').forEach(i => { const cut = i.t==='plot.cut'; s += `<rect x="${X(i.x)}" y="${Y(i.y)}" width="${i.w*sc}" height="${i.h*sc}" fill="${cut ? '#fff' : 'none'}" stroke="${cut ? '#b91c1c' : '#15803d'}" stroke-width="2" stroke-dasharray="${cut ? '5 3' : '0'}"/>${cut ? `<rect x="${X(i.x)}" y="${Y(i.y)}" width="${i.w*sc}" height="${i.h*sc}" fill="url(#hat)" opacity=".5"/>` : ''}<text x="${X(i.x+i.w/2)}" y="${Y(i.y+i.h/2)+3}" font-size="9" font-weight="700" text-anchor="middle" fill="${cut ? '#b91c1c' : '#15803d'}">${cut ? 'CUT' : 'EXTENSION'} ${zoneOf(i, 8)}</text>`; });
+  s += `<text x="${X(P.w/2)}" y="${Y(0)-6}" font-size="10" font-weight="700" text-anchor="middle" fill="#475569">${dec(P.w)} ${un}</text><text transform="translate(${X(P.w)+13},${Y(P.l/2)}) rotate(90)" font-size="10" font-weight="700" text-anchor="middle" fill="#475569">${dec(P.l)} ${un}</text>`;
+  if(GUIDE==='grid'){ s += `<g stroke="#cbd5e1" stroke-dasharray="3 5" stroke-width="1">`; for(let k=1;k<3;k++) s += `<line x1="${X(P.w*k/3)}" y1="${Y(0)}" x2="${X(P.w*k/3)}" y2="${Y(P.l)}"/><line x1="${X(0)}" y1="${Y(P.l*k/3)}" x2="${X(P.w)}" y2="${Y(P.l*k/3)}"/>`; s += '</g>';
+    for(let a=0;a<3;a++) for(let b=0;b<3;b++){ const lab = (a===1 && b===1) ? 'C' : dirName(bearingOf(P.w*(b+.5)/3, P.l*(a+.5)/3), 8); s += `<text x="${X(P.w*(b+.5)/3)}" y="${Y(P.l*(a+.5)/3)+4}" font-size="13" font-weight="800" text-anchor="middle" fill="#a8a29e" opacity=".55" pointer-events="none">${lab}</text>`; } }
+  else if(GUIDE==='z8' || GUIDE==='z16') s += zoneOverlay(g, GUIDE==='z8' ? 8 : 16);
+  const li = lvIdx(LVL); if(li>0){ const below = S.levels[li-1].id; s += S.items.filter(i => i.k==='space' && i.lv===below && !/^open\./.test(i.t)).map(i => `<rect x="${X(i.x)}" y="${Y(i.y)}" width="${i.w*sc}" height="${i.h*sc}" fill="none" stroke="#cbd5e1" stroke-dasharray="2 3"/>`).join(''); }
+  const here = S.items.filter(onLevel), gr = groups();
+  const spaces = here.filter(i => i.k==='space'), openSp = spaces.filter(i => /^open\./.test(i.t)), builtSp = spaces.filter(i => !/^open\./.test(i.t));
+  const verts = here.filter(i => i.k==='vertical'), builtV = verts.filter(i => i.t!=='vert.pool'), fix = here.filter(i => i.k==='fixture');
+  const walls = builtSp.concat(builtV);
+  // open spaces: soft fill, dashed outline
+  openSp.forEach(i => { const d = TX[i.t]; s += `<rect x="${X(i.x)}" y="${Y(i.y)}" width="${i.w*sc}" height="${i.h*sc}" fill="${d.c}" fill-opacity=".55" stroke="#94a3b8" stroke-dasharray="5 3" stroke-width="1.2"/><rect x="${X(i.x)}" y="${Y(i.y)}" width="${i.w*sc}" height="${i.h*sc}" fill="url(#dots)"/>`; });
+  // built spaces: fill
+  builtSp.forEach(i => { const d = TX[i.t] || {c:'#e2e8f0'}; s += `<rect x="${X(i.x)}" y="${Y(i.y)}" width="${i.w*sc}" height="${i.h*sc}" fill="${d.c}" fill-opacity=".6"/>`; });
+  // verticals: fills and details
+  verts.forEach(i => { const x = X(i.x), y = Y(i.y), w = i.w*sc, h = i.h*sc;
+    if(i.t==='vert.stairs'){ s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#f5f3ff"/>`; const long = w>=h, n = Math.max(3, Math.floor((long ? w : h)/Math.max(5, sc*(un==='m' ? .3 : 1)))); for(let k=1;k<n;k++){ const t = (long ? w : h)*k/n; s += long ? `<line x1="${x+t}" y1="${y+3}" x2="${x+t}" y2="${y+h-3}" stroke="#94a3b8" stroke-width=".8"/>` : `<line x1="${x+3}" y1="${y+t}" x2="${x+w-3}" y2="${y+t}" stroke="#94a3b8" stroke-width=".8"/>`; } }
+    else if(i.t==='vert.lift') s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#eef2ff"/><line x1="${x}" y1="${y}" x2="${x+w}" y2="${y+h}" stroke="#818cf8"/><line x1="${x+w}" y1="${y}" x2="${x}" y2="${y+h}" stroke="#818cf8"/>`;
+    else if(i.t==='vert.duct') s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#hat)"/>`;
+    else s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#bae6fd"/><path d="M${x+4},${y+h*.3} q${w/6},-6 ${w/3},0 t${w/3},0 t${w/3},0 M${x+4},${y+h*.6} q${w/6},-6 ${w/3},0 t${w/3},0 t${w/3},0" fill="none" stroke="#38bdf8" stroke-width="1.2"/>`; });
+  // wall outlines, shared edges inside a merged space hidden, exterior walls thick
+  walls.forEach(i => { s += `<rect x="${X(i.x)}" y="${Y(i.y)}" width="${i.w*sc}" height="${i.h*sc}" fill="none" stroke="#334155" stroke-width="2.4"/>`; });
+  for(let a=0;a<builtSp.length;a++) for(let b=a+1;b<builtSp.length;b++){ const p = builtSp[a], q = builtSp[b]; if(gr.of[p.id] && gr.of[p.id]===gr.of[q.id]){ const sg = sharedSeg(p, q); if(sg) s += `<line x1="${X(sg[0])}" y1="${Y(sg[1])}" x2="${X(sg[2])}" y2="${Y(sg[3])}" stroke="${(TX[p.t]||{c:'#fff'}).c}" stroke-opacity=".9" stroke-width="5"/>`; } }
+  walls.forEach(i => extSegs(i, walls).forEach(sg => { s += `<line x1="${X(sg[0])}" y1="${Y(sg[1])}" x2="${X(sg[2])}" y2="${Y(sg[3])}" stroke="#0f172a" stroke-width="5" stroke-linecap="square"/>`; }));
+  // openings
+  builtSp.forEach(i => { (i.windows||[]).forEach(o => { s += winSvg(i, o, g); }); (i.doors||[]).forEach(o => { s += doorSvg(i, o, g); }); });
+  // labels
+  const bigOf = {}; builtSp.concat(openSp).forEach(i => { const k = gr.of[i.id]; if(k && (!bigOf[k] || i.w*i.h > bigOf[k].w*bigOf[k].h)) bigOf[k] = i; });
+  spaces.forEach(i => { const k = gr.of[i.id]; if(k && bigOf[k]!==i) return; const gA = k ? (gr.list.find(q => q.id===k) || {area:i.w*i.h}).area : i.w*i.h, x = X(i.x)+i.w*sc/2, y = Y(i.y)+i.h*sc/2, w = i.w*sc, h = i.h*sc, nm = nameOf(i), ic = IC[i.t] || '';
+    if(w < 30 || h < 22) { if(w>=18 && h>=14) s += `<text x="${x}" y="${y+4}" text-anchor="middle" font-size="12" pointer-events="none">${ic}</text>`; return; }
+    const fs = Math.max(8, Math.min(13, w/9, h/4)), lab = (ic ? ic+' ' : '') + nm, fit = lab.length*fs*.6 > w-6 ? nm.slice(0, Math.max(3, Math.floor((w-6)/(fs*.6)))) : lab;
+    s += `<text x="${x}" y="${y-(h>44 ? 2 : -4)}" text-anchor="middle" font-size="${fs}" font-weight="800" fill="#0f172a" pointer-events="none" stroke="#fff" stroke-opacity=".7" stroke-width="2.5" paint-order="stroke">${esc(fit)}</text>`;
+    if(h > 44) s += `<text x="${x}" y="${y+fs+1}" text-anchor="middle" font-size="${Math.max(8, fs-3)}" fill="#475569" pointer-events="none">${dec(gA)} sq ${un} · ${dec(i.w)}×${dec(i.h)}</text>`; });
+  verts.forEach(i => { const x = X(i.x)+i.w*sc/2, y = Y(i.y)+i.h*sc/2, w = i.w*sc; if(w < 26) return; const sh = {'vert.stairs':'STAIRS', 'vert.lift':'LIFT', 'vert.duct':'', 'vert.pool':'POOL'}[i.t] || ''; s += `<text x="${x}" y="${y+4}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#4338ca" pointer-events="none" stroke="#fff" stroke-width="2.5" stroke-opacity=".8" paint-order="stroke">${sh}</text>`; });
+  // furniture and fixtures
+  fix.forEach(i => { const d = TX[i.t] || {c:'#64748b'}, x = X(i.x), y = Y(i.y), w = Math.max(5, i.w*sc), h = Math.max(5, i.h*sc), sel = i.id===SEL, ic = IC[i.t] || '';
+    if(i.t==='furn.bed'){ s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="#eef2ff" stroke="#6366f1" stroke-width="1.4"/>`;
+      const hd = i.facing || 'N', pw = hd==='N' || hd==='S' ? [w*.38, h*.22] : [w*.22, h*.38], pillow = (px, py) => `<rect x="${px}" y="${py}" width="${pw[0]}" height="${pw[1]}" rx="2" fill="#fff" stroke="#6366f1" stroke-width=".8"/>`;
+      if(hd==='N'){ s += pillow(x+w*.08, y+h*.06)+pillow(x+w*.54, y+h*.06); } else if(hd==='S'){ s += pillow(x+w*.08, y+h*.72)+pillow(x+w*.54, y+h*.72); } else if(hd==='W'){ s += pillow(x+w*.06, y+h*.08)+pillow(x+w*.06, y+h*.54); } else { s += pillow(x+w*.72, y+h*.08)+pillow(x+w*.72, y+h*.54); } }
+    else if(i.t==='furn.counter') s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#d6d3d1" stroke="#78716c" stroke-width="1.2"/>`;
+    else s += `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="${d.c}" fill-opacity=".22" stroke="${d.c}" stroke-width="1.4"/>`;
+    if(ic && Math.min(w, h) >= 11) s += `<text x="${x+w/2}" y="${y+h/2+Math.min(w, h)*.18}" text-anchor="middle" font-size="${Math.max(9, Math.min(16, Math.min(w, h)*.7))}" pointer-events="none">${ic}</text>`;
+    if(i.facing && i.t!=='furn.bed'){ const cx = x+w/2, cy = y+h/2, v = {N:[0,-1], E:[1,0], S:[0,1], W:[-1,0]}[i.facing], r = Math.max(w, h)/2+1; s += `<line x1="${cx}" y1="${cy}" x2="${cx+v[0]*r}" y2="${cy+v[1]*r}" stroke="${d.c}" stroke-width="2"/><circle cx="${cx+v[0]*r}" cy="${cy+v[1]*r}" r="2.4" fill="${d.c}"/>`; }
+    if(sel || sc*Math.min(i.w, i.h) > 16) s += `<text x="${x+w+3}" y="${y+10}" font-size="9" fill="#334155" stroke="#fff" stroke-width="2.5" stroke-opacity=".85" paint-order="stroke" pointer-events="none">${esc(nameOf(i))}</text>`; });
+  // entry arrow at the main gate
+  const gate = here.find(i => i.t==='fix.maingate');
+  if(gate){ const cx = gate.x+gate.w/2, cy = gate.y+gate.h/2, d = {N:cy, S:P.l-cy, W:cx, E:P.w-cx}, side = Object.keys(d).sort((a, b) => d[a]-d[b])[0], ax = {N:[X(cx), Y(0)-40, X(cx), Y(0)-6], S:[X(cx), Y(P.l)+40, X(cx), Y(P.l)+6], W:[X(0)-40, Y(cy), X(0)-6, Y(cy)], E:[X(P.w)+40, Y(cy), X(P.w)+6, Y(cy)]}[side];
+    s += `<line x1="${ax[0]}" y1="${ax[1]}" x2="${ax[2]}" y2="${ax[3]}" stroke="#7c3aed" stroke-width="4"/><circle cx="${ax[2]}" cy="${ax[3]}" r="5" fill="#7c3aed"/><text x="${ax[0]}" y="${ax[1]+(side==='S' ? 12 : side==='N' ? -4 : -6)}" font-size="9" font-weight="800" fill="#7c3aed" text-anchor="middle">ENTRY</text>`; }
+  // hit layer and selection
+  s += '<g id="ui">';
+  here.slice().sort((a, b) => ({plotpart:0, space:1, vertical:2, fixture:3}[a.k]) - ({plotpart:0, space:1, vertical:2, fixture:3}[b.k])).forEach(i => { s += `<rect data-id="${i.id}" x="${X(i.x)}" y="${Y(i.y)}" width="${Math.max(5, i.w*sc)}" height="${Math.max(5, i.h*sc)}" fill="transparent" ${i.id===SEL ? 'stroke="#1d4ed8" stroke-width="2.5"' : ''} style="cursor:move"><title>${esc(nameOf(i))}</title></rect>`; });
+  const sel = cur(); if(sel && onLevel(sel)) s += `<rect data-h="${sel.id}" x="${X(sel.x+sel.w)-6}" y="${Y(sel.y+sel.h)-6}" width="12" height="12" fill="#1d4ed8" style="cursor:nwse-resize"/>`;
+  s += '</g>';
+  // compass, scale
+  s += `<g transform="translate(30,32) rotate(${-P.northBearing})"><circle r="16" fill="#fff" stroke="#94a3b8"/><path d="M0,-13 L5,4 L0,1 L-5,4 Z" fill="#dc2626"/><text y="-18" font-size="9" text-anchor="middle" fill="#334155" font-weight="700">N</text></g>`;
+  const sl = un==='m' ? 3 : 10; s += `<line x1="${X(0)}" y1="${g.H-14}" x2="${X(0)+sl*sc}" y2="${g.H-14}" stroke="#334155" stroke-width="3"/><text x="${X(0)+sl*sc+6}" y="${g.H-10}" font-size="10" font-weight="700" fill="#334155">${sl} ${un}</text>`;
+  document.getElementById('svg').innerHTML = s;
+}
+
+
+renderAll();
+</script></body></html>
